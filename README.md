@@ -46,3 +46,9 @@ Run `pnpm run typecheck`, `pnpm run build` and `node --test test/smoke.mjs` with
 ## Security
 
 Passwords are bcrypt hashed; sessions are signed and stored in HTTP-only, same-site cookies. Set `SESSION_SECRET` in every environment. The demo app is intended for a single Node instance; add rate limiting, CSRF controls and managed database operations before public production use.
+
+## Browser workspace
+
+Run `pnpm run build:pages` and serve the contents of `dist/` to use the standalone GitHub Pages version. The Next.js app offers the same mode at `/local`. Crops and activity logs stay in browser storage per site and browser profile. Clearing site data removes them. There is no account, password protection or sync in this mode. Use a private device. The browser contacts Open-Meteo for city and forecast requests. Topic guidance runs locally.
+
+The hosted account version requires a persistent PostgreSQL database (`DATABASE_URL` or `POSTGRES_URL`) and `SESSION_SECRET` on Vercel. The `/api/health` endpoint checks whether the account service can open its database. The GitHub workflow verifies the account routes separately with SQLite and a disposable PostgreSQL service, then publishes only the browser workspace.

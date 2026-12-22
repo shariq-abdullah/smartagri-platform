@@ -12,11 +12,14 @@ const postgresSchema = [
   "CREATE TABLE IF NOT EXISTS activities (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, crop_id INTEGER REFERENCES crops(id) ON DELETE SET NULL, kind TEXT NOT NULL, details TEXT NOT NULL, happened_on TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)",
 ];
 
-const databaseUrl = process.env.DATABASE_URL;
-const pg = databaseUrl ? postgres(databaseUrl, { ssl: process.env.NODE_ENV === "production" ? "require" : undefined, max: 5 }) : null;
+const databaseUrl = process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim();
+export const storageConfigured = Boolean(databaseUrl) || !process.env.VERCEL;
+const localTest = process.env.SMARTAGRI_TEST_POSTGRES === "1" && !process.env.VERCEL && databaseUrl && new URL(databaseUrl).hostname === "127.0.0.1";
+const pg = databaseUrl ? postgres(databaseUrl, { ssl: localTest ? false : process.env.NODE_ENV === "production" ? "require" : undefined, max: 3, prepare:false, connect_timeout:8, idle_timeout:15 }) : null;
 let ready: Promise<void> | null = null;
 function ensureReady() {
   if (!ready) ready = (async () => {
+    if (!storageConfigured) throw Error("Persistent storage is not configured");
     if (pg) { for (const statement of postgresSchema) await pg.unsafe(statement); }
     else {
       const file = process.env.DATABASE_PATH || "./data/smartagri.db";
@@ -26,7 +29,11 @@ function ensureReady() {
       sqlite.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
       sqlite.exec(sqliteSchema);
     }
-  })();
+  })().catch(error=>{
+    // A transient provider outage should not poison the process until redeployment.
+    ready=null;
+    throw error;
+  });
   return ready;
 }
 let sqlite: DatabaseSync | null = null;

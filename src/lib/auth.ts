@@ -1,8 +1,10 @@
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import db from "@/lib/db";
+import db, {storageConfigured} from "@/lib/db";
 
 const secret = process.env.SESSION_SECRET || (process.env.NODE_ENV === "production" ? "" : "local-development-secret-change-me");
+export const accountsConfigured=storageConfigured && Boolean(secret) && secret!=="replace-with-a-long-random-secret";
+export const accountsMessage="Cloud accounts are temporarily unavailable. Use a separate browser workspace or try again later.";
 function sign(value: string) { if (!secret) throw new Error("SESSION_SECRET must be configured"); return createHmac("sha256", secret).update(value).digest("hex"); }
 export async function setSession(userId: number) { const payload = `${userId}.${Date.now() + 1000 * 60 * 60 * 24 * 14}`; const jar = await cookies(); jar.set("smartagri_session", `${payload}.${sign(payload)}`, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 14 }); }
 export async function getUser() {

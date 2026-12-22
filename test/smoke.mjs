@@ -8,10 +8,13 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 test('registration, private crops, activities and rule-based guidance', {timeout:60000}, async t => {
+  if(process.env.SMARTAGRI_TEST_POSTGRES==='1'){
+    assert.equal(new URL(process.env.TEST_DATABASE_URL).hostname,'127.0.0.1');
+  }
   const dir = await mkdtemp(join(tmpdir(),'smartagri-'));
   const port = 3175, base = 'http://127.0.0.1:'+port;
   const server = spawn(process.execPath, ['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p',String(port)],{
-    stdio:'inherit', env:{...process.env,SESSION_SECRET:randomUUID(),DATABASE_URL:'',DATABASE_PATH:join(dir,'test.db')}
+    stdio:'inherit', env:{...process.env,SESSION_SECRET:randomUUID(),POSTGRES_URL:'',DATABASE_URL:process.env.SMARTAGRI_TEST_POSTGRES==='1'?process.env.TEST_DATABASE_URL:'',DATABASE_PATH:join(dir,'test.db')}
   });
   t.after(async()=>{server.kill(); await rm(dir,{recursive:true,force:true})});
   for(let i=0;i<80;i++){
@@ -27,6 +30,7 @@ test('registration, private crops, activities and rule-based guidance', {timeout
     if(response.headers.has('set-cookie')) cookie=response.headers.get('set-cookie').split(';')[0];
     return result;
   }
+  assert.equal((await fetch(base+'/api/health')).status,200);
   await call('crops','GET',undefined,401);
   const user={name:'Test Farmer',email:randomUUID()+'@example.test',password:randomUUID()};
   await call('auth/register','POST',user);
