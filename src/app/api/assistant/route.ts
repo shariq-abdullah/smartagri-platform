@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
-import OpenAI from "openai";
 import { getUser } from "@/lib/auth";
-export async function POST(req:Request){if(!await getUser())return NextResponse.json({error:"Unauthorized"},{status:401});const {question}=await req.json();if(typeof question!=="string"||question.trim().length<3)return NextResponse.json({error:"Please ask a little more detail."},{status:400});if(process.env.OPENAI_API_KEY){try{const client=new OpenAI({apiKey:process.env.OPENAI_API_KEY});const out=await client.chat.completions.create({model:process.env.OPENAI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:"You are SmartAgri's concise agricultural assistant. Give practical general crop and farm-management guidance. For possible disease, ask about symptoms and suggest contacting a local agronomist for diagnosis; never claim certainty from limited information."},{role:"user",content:question.trim()}],max_tokens:400});return NextResponse.json({answer:out.choices[0]?.message.content||"I couldn't form an answer just now.",mode:"AI assistant"});}catch{return NextResponse.json({error:"AI service could not respond. Please try again."},{status:503});}}
-let answer="I can help with planting, soil care, irrigation, crop rotation and common plant symptoms. Share the crop, its growth stage and what you observe for more useful guidance.";const q=question.toLowerCase();if(/water|irrigat/.test(q))answer="Check soil moisture below the surface before watering. Water near the root zone in the cooler part of the day, and adjust frequency for soil type, crop stage and recent rain. Avoid prolonged waterlogging.";else if(/yellow|disease|spot|pest|leaf|fung/.test(q))answer="Inspect several plants and both sides of the leaves, then note when symptoms began and recent weather or spray use. Remove heavily affected debris when practical, avoid wetting foliage late in the day, and consult a local extension agronomist before applying a pesticide.";else if(/fertili|nutrient|soil/.test(q))answer="Base fertilizer decisions on a soil test and the crop's growth stage. Apply the recommended nutrient near active roots, split applications when appropriate, and follow local label and safety directions.";else if(/plant|seed|sow|spacing/.test(q))answer="Plan sowing around your local season, soil temperature and water availability. Use certified seed suited to your area, prepare a fine but firm seedbed, and follow the seed supplier's spacing and depth guidance.";return NextResponse.json({answer,mode:"Guidance fallback (AI API not configured)"});}
+import { guidance } from "@/lib/guidance";
+
+export async function POST(req: Request) {
+  if (!await getUser()) return NextResponse.json({error: "Unauthorized"}, {status: 401});
+  const question = (await req.json().catch(() => null))?.question;
+  if (typeof question !== "string" || question.trim().length < 3 || question.length > 2000) {
+    return NextResponse.json({error: "Enter a question of 3 to 2,000 characters."}, {status: 400});
+  }
+  return NextResponse.json({answer: guidance(question), mode: "Rule-based guidance"});
+}
